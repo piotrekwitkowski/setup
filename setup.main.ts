@@ -212,6 +212,9 @@ const npmChecks = await Promise.all(profile.programs.npm.map(async pkg => ({
   version: await prefetch(pkg.versionCmd).catch(() => ""),
 })));
 
+// npm 12 skips install scripts unless allowed, and some packages (Claude Code, OpenCode) download their binary in one
+const npmInstall = `npm install -g --allow-scripts=${profile.programs.npm.map(pkg => pkg.pkg).join(",")}`;
+
 const missingNpmPkgs: string[] = [];
 for (const pkg of npmChecks) {
   step(pkg.name);
@@ -227,9 +230,9 @@ for (const pkg of npmChecks) {
 if (fix && nodeUpgraded) {
   // The checks above ran against the outgoing Node, so missingNpmPkgs says
   // nothing about the new version. Install the whole list into it.
-  run(`fnm exec --using=lts-latest npm install -g ${profile.programs.npm.map(pkg => pkg.pkg).join(" ")}`);
+  run(`fnm exec --using=lts-latest ${npmInstall} ${profile.programs.npm.map(pkg => pkg.pkg).join(" ")}`);
 } else if (fix && missingNpmPkgs.length) {
-  run(`npm install -g ${missingNpmPkgs.join(" ")}`);
+  run(`${npmInstall} ${missingNpmPkgs.join(" ")}`);
 }
 
 
@@ -262,7 +265,7 @@ if (npmOutdated) {
   issues += outdatedPkgs.length;
   // On a Node upgrade these versions describe the outgoing version's globals,
   // which the fresh install above already superseded with @latest.
-  if (fix && !nodeUpgraded) run(`npm install -g ${outdatedPkgs.join(" ")}`);
+  if (fix && !nodeUpgraded) run(`${npmInstall} ${outdatedPkgs.join(" ")}`);
 } else {
   console.log("    All global packages up to date");
 }
@@ -284,7 +287,7 @@ const desiredClaudeSettings = {
     excludedCommands: profile.sandboxExcludedCommands,
     network: {
       ...existingClaudeSettings.sandbox?.network,
-      // tsx opens a local IPC socket
+      // Dev servers (astro, vite) bind localhost ports inside the sandbox
       allowLocalBinding: true,
       allowedDomains: profile.sandboxDomains,
     },

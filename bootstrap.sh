@@ -30,6 +30,6 @@ if ! fnm ls | grep -q "lts-latest"; then
 fi
 fnm use lts-latest >/dev/null 2>&1 || true
 
-# Hand off to TypeScript
+# Hand off to TypeScript (Node strips the types natively)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-npx --yes tsx "$SCRIPT_DIR/setup.main.ts" "$@"
+node "$SCRIPT_DIR/setup.main.ts" "$@"
